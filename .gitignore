@@ -24,6 +24,10 @@ next-env.d.ts
 # Reference skills repo (not part of app source)
 /agentic-awesome-skills/
 
+# Vercel local link
+/.vercel/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
+.vercel

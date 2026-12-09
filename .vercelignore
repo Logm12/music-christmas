@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+agentic-awesome-skills
+playwright-report
+test-results
+coverage
+.env*.local
