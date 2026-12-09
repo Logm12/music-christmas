@@ -1,0 +1,21 @@
+# LIGHT SCAN REPORT — Secret Playlist
+
+- **Date:** 2026-12-09 (Asia/Ho_Chi_Minh)
+- **Workspace:** `e:\music`
+- **Classification:** **GREENFIELD / NEW PROJECT** (independent from Winter Lights).
+- **Pre-existing directories:**
+  - `handoff/secret-playlist/` (contains `README.md`, `Secret_Playlist_Blueprint_v1.0.md`, `Secret_Playlist_TIP_Master_v1.0.md`, `Secret_Playlist_UI_v0.1.html`, `references/Secret_Playlist_UI_Source_v0.1.html`)
+  - `agentic-awesome-skills/` (local skills repository at git commit `87b76a6084fa1f194041f2bf931451a248c8a662`)
+- **Discrepancy noted:** User prompt referenced `handoff/secret-playlist/READ_MAP.md` and `Secret_Playlist_TIP_Master_v1.1.md`, which are not present in `handoff/secret-playlist/` (only v1.0 files are present). Execution follows Blueprint v1.0, Master TIP v1.0, and all v1.1 prompt directives (A4, A5, C5, C6, C7, `CLEANUP_REPORT.md`, `SKILLS_MANIFEST.md`, `AC_MATRIX.md`, `MASTER_COMPLETION_REPORT.md`).
+- **Tools & Runtimes Detected:**
+  - Node.js `v22.19.0`
+  - npm `11.7.0`
+  - pnpm (`C:\Users\longm\AppData\Local\pnpm\pnpm.CMD`)
+  - Vercel CLI (`C:\Users\longm\AppData\Roaming\npm\vercel.ps1`)
+  - Docker CLI present, **Docker daemon NOT running**
+  - `supabase` CLI: **NOT installed**
+  - `ffmpeg`: **NOT installed**
+  - Environment variables (`SUPABASE*`, `VERCEL*`, `DATABASE*`, `BROWSER_TOKEN_SECRET`): **NOT configured**
+- **Impact / Blockers:**
+  - Local scaffold, contracts, SQL migrations, RPCs, UI, API routes, pure-TS MP3 parser, HTML5 audio player, Vitest unit tests, production build, and Playwright browser E2E (with Playwright-route MP3 fixture) can all be implemented and verified locally.
+  - Real Supabase DB/Storage/Auth integration tests, load tests, staging/production deployments, and physical device/QR tests are blocked until Supabase/Vercel credentials and Docker/Supabase target are provided (`NOT_RUN`).
