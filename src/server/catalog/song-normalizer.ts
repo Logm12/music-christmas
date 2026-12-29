@@ -10,12 +10,14 @@ export type InternalSongClassification =
   | "missing_authorized_audio";
 
 export interface SongOverrideEntry {
+  id?: string;
   title?: string;
   artists?: string[];
   versionLabel?: string | null;
   searchQuery?: string;
   classification?: InternalSongClassification;
   skipMetadataLookup?: boolean;
+  preserveDisplayMeta?: boolean;
 }
 
 const SONG_OVERRIDES: Record<string, SongOverrideEntry> = Object.fromEntries(
@@ -79,11 +81,13 @@ const HYPHENATED_SUFFIX_TOKENS = new Set(["tp", "pop", "fi", "hop", "b", "d", "x
 export interface ParsedSongSubmission {
   raw: string;
   cleaned: string;
+  id?: string;
   title: string;
   artists: string[];
   versionLabel: string | null;
   searchQuery: string;
   skipMetadataLookup: boolean;
+  preserveDisplayMeta?: boolean;
   initialClassification: InternalSongClassification;
 }
 
@@ -96,6 +100,7 @@ export interface NormalizedUniqueSong {
   selectionCount: number;
   searchQuery: string;
   skipMetadataLookup: boolean;
+  preserveDisplayMeta?: boolean;
   classification: InternalSongClassification;
   firstIndex: number;
 }
@@ -317,18 +322,20 @@ export function parseSongSubmission(
 
   const overrideKey = normalizeSearchText(cleaned);
   const override = overrides[overrideKey];
-  if (override && (override.title || override.artists)) {
+  if (override && (override.title || override.artists || override.id)) {
     const title = override.title ?? cleaned;
     const artists = override.artists ?? [];
     const versionLabel = override.versionLabel ?? null;
     return {
       raw,
       cleaned,
+      id: override.id,
       title,
       artists,
       versionLabel,
       searchQuery: override.searchQuery ?? `${title} ${artists.join(" ")}`.trim(),
       skipMetadataLookup: Boolean(override.skipMetadataLookup),
+      preserveDisplayMeta: Boolean(override.preserveDisplayMeta),
       initialClassification:
         override.classification ?? (artists.length > 0 ? "partial_match" : "ambiguous_match"),
     };
@@ -393,10 +400,11 @@ export function normalizeSongSubmissions(
       continue;
     }
 
-    let id = createStableSongId(parsed.title, parsed.artists, parsed.versionLabel);
+    const baseId = parsed.id ?? createStableSongId(parsed.title, parsed.artists, parsed.versionLabel);
+    let id = baseId;
     let suffix = 2;
     while (usedIds.has(id)) {
-      id = `${createStableSongId(parsed.title, parsed.artists, parsed.versionLabel)}-${suffix}`;
+      id = `${baseId}-${suffix}`;
       suffix += 1;
     }
     usedIds.add(id);
@@ -410,6 +418,7 @@ export function normalizeSongSubmissions(
       selectionCount: 1,
       searchQuery: parsed.searchQuery,
       skipMetadataLookup: parsed.skipMetadataLookup,
+      preserveDisplayMeta: Boolean(parsed.preserveDisplayMeta),
       classification: parsed.initialClassification,
       firstIndex: i,
     });

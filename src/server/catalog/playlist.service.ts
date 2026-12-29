@@ -169,8 +169,12 @@ export async function buildLivePlaylistFromGoogleSheets(options?: {
     const meta = metadataResults[index];
     const audio = resolveAuthorizedAudio(song.id);
 
-    const displayTitle = meta?.title ?? song.title;
-    const displayArtists = meta?.artists && meta.artists.length > 0 ? meta.artists : song.artists;
+    const displayTitle = song.preserveDisplayMeta ? song.title : (meta?.title ?? song.title);
+    const displayArtists = song.preserveDisplayMeta
+      ? song.artists
+      : meta?.artists && meta.artists.length > 0
+        ? meta.artists
+        : song.artists;
     const artistDisplay =
       displayArtists.length > 0 ? displayArtists.join(", ") : "Chưa rõ nghệ sĩ";
     const durationSeconds = audio.durationSeconds ?? meta?.durationSeconds ?? null;

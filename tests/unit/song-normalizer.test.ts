@@ -63,12 +63,13 @@ describe("Song Normalization & Cleaning Pipeline", () => {
     expect(splitArtists("của Vương Bình")).toEqual(["Vương Bình"]);
   });
 
-  it("deduplicates reliably while keeping no-artist and different versions separate", () => {
+  it("deduplicates #7 and #18 into sp-a-little-dream-of-me, maps Nhạc của Haisam to Thế Thôi, and keeps versions separate", () => {
     const res = normalizeSongSubmissions([
       "a little dream of me ✨✨✨",
       "A little dream of me",
       "A little dream of me- Công Dương, Thảo Tâm",
       " A LITTLE DREAM OF ME - Thảo Tâm ft. Công Dương",
+      "Nhạc của Haisam",
       "Nếu ngày ấy - Soobin Hoàng Sơn",
       "Nếu ngày ấy -Soobin",
       "Người tình mùa đông (Live Version) - Hà Anh Tuấn",
@@ -77,20 +78,31 @@ describe("Song Normalization & Cleaning Pipeline", () => {
       "0",
     ]);
 
-    expect(res.totalNonEmpty).toBe(10);
-    expect(res.validSubmissions).toBe(8);
+    expect(res.totalNonEmpty).toBe(11);
+    expect(res.validSubmissions).toBe(9);
     expect(res.invalidSubmissions).toBe(2);
-    expect(res.duplicateSubmissions).toBe(3);
+    expect(res.duplicateSubmissions).toBe(4);
     expect(res.uniqueSongs).toHaveLength(5);
 
-    // Order preserved from first submission
-    expect(res.uniqueSongs[0].selectionCount).toBe(2);
-    expect(res.uniqueSongs[0].artists).toEqual([]);
-    expect(res.uniqueSongs[1].selectionCount).toBe(2);
+    // #7 and #18 merged into single track with explicit ID
+    expect(res.uniqueSongs[0].id).toBe("sp-a-little-dream-of-me");
+    expect(res.uniqueSongs[0].selectionCount).toBe(4);
+    // Hải Sâm mapped to Thế Thôi keeping stable ID
+    expect(res.uniqueSongs[1].id).toBe("sp-nhac-cua-hai-sam-hai-sam");
+    expect(res.uniqueSongs[1].title).toBe("Thế Thôi");
+    expect(res.uniqueSongs[1].artists).toEqual(["Hải Sâm"]);
     expect(res.uniqueSongs[2].selectionCount).toBe(2);
     // Live vs Acoustic kept separate
     expect(res.uniqueSongs[3].versionLabel).toBe("Live Version");
     expect(res.uniqueSongs[4].versionLabel).toBe("Acoustic");
+  });
+
+  it("keeps unconfigured no-artist and with-artist submissions separate", () => {
+    const res = normalizeSongSubmissions(
+      ["Giấc Mơ Trưa", "Giấc Mơ Trưa - Thùy Chi"],
+      {},
+    );
+    expect(res.uniqueSongs).toHaveLength(2);
   });
 
   it("generates deterministic stable IDs and handles Vietnamese accent-insensitive search & duration formatting", () => {

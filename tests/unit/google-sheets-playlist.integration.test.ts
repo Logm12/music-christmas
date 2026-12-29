@@ -128,6 +128,7 @@ describe("Google Sheets & Playlist Integration", () => {
       new Response(
         makeGvizText(GOOGLE_SHEETS_DEFAULTS.EXPECTED_HEADER, [
           "Phải lớn rồi - Orange",
+          "Bài thử nghiệm mới - Nghệ sĩ mới",
           "test@email.com",
           "0912345678",
         ]),
@@ -143,11 +144,15 @@ describe("Google Sheets & Playlist Integration", () => {
       metadataFetchImpl: failingMetaFetch,
     });
 
-    expect(playlist.tracks).toHaveLength(1);
+    expect(playlist.tracks).toHaveLength(2);
     expect(playlist.tracks[0].title).toBe("Phải lớn rồi");
     expect(playlist.tracks[0].artist).toBe("Orange");
     expect(playlist.tracks[0].artworkUrl).toBeNull();
-    expect(playlist.tracks[0].playable).toBe(false);
+    expect(playlist.tracks[0].playable).toBe(true);
+    expect(playlist.tracks[0].audioUrl).toBe("/music/sp-phai-lon-roi-orange.mp3");
+
+    expect(playlist.tracks[1].playable).toBe(false);
+    expect(playlist.tracks[1].audioUrl).toBeNull();
     expect(JSON.stringify(playlist)).not.toContain("test@email.com");
     expect(JSON.stringify(playlist)).not.toContain("0912345678");
   });

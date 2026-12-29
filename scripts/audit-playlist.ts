@@ -1,52 +1,105 @@
 import fs from "fs";
 import path from "path";
+import { validateMp3Buffer } from "../src/lib/storage/mp3-validator";
 import { buildLivePlaylistFromGoogleSheets } from "../src/server/catalog/playlist.service";
 
+function buildAuthorizedAudioMap(): Record<
+  string,
+  { audioUrl: string; fileName: string; durationSeconds?: number; mimeType: string }
+> {
+  const map: Record<
+    string,
+    { audioUrl: string; fileName: string; durationSeconds?: number; mimeType: string }
+  > = {};
+
+  const dirs: Array<{ dir: string; urlPrefix: string }> = [
+    { dir: path.join(process.cwd(), "public", "music"), urlPrefix: "/music" },
+    { dir: path.join(process.cwd(), "public", "audio"), urlPrefix: "/audio" },
+  ];
+
+  for (const { dir, urlPrefix } of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    const files = fs
+      .readdirSync(dir)
+      .filter((f) => f.toLowerCase().endsWith(".mp3"))
+      .sort();
+
+    for (const fileName of files) {
+      const id = path.basename(fileName, path.extname(fileName));
+      if (map[id]) continue;
+      const fullPath = path.join(dir, fileName);
+      const buf = fs.readFileSync(fullPath);
+      const validation = validateMp3Buffer(new Uint8Array(buf));
+      map[id] = {
+        audioUrl: `${urlPrefix}/${encodeURIComponent(fileName)}`,
+        fileName,
+        ...(validation.valid ? { durationSeconds: validation.durationSeconds } : {}),
+        mimeType: "audio/mpeg",
+      };
+    }
+  }
+
+  return map;
+}
+
 async function main() {
+  // 1. Scan & validate local authorized MP3 files and update authorized-audio.json
+  const audioMap = buildAuthorizedAudioMap();
+  const audioMapPath = path.join(process.cwd(), "src", "server", "catalog", "authorized-audio.json");
+  fs.writeFileSync(audioMapPath, `${JSON.stringify(audioMap, null, 2)}\n`, "utf8");
+  console.log(`Updated authorized-audio.json with ${Object.keys(audioMap).length} MP3 files.`);
+
   console.log("Fetching live Google Sheets column K and enriching metadata (read-only)...");
   const { playlist, audit } = await buildLivePlaylistFromGoogleSheets();
 
-  // 1. Write sanitized public playlist snapshot (zero raw form responses, zero PII)
+  // Inject freshly scanned audioMap durations/URLs into snapshot immediately (since JSON import was cached at module load)
+  const patchedTracks = playlist.tracks.map((track) => {
+    const entry = audioMap[track.id];
+    if (!entry) return track;
+    return {
+      ...track,
+      audioUrl: entry.audioUrl,
+      playable: true,
+      duration: entry.durationSeconds ?? track.duration,
+      duration_seconds: entry.durationSeconds ?? track.duration_seconds,
+    };
+  });
+
+  const patchedPlaylist = {
+    ...playlist,
+    tracks: patchedTracks,
+  };
+
+  // 2. Write sanitized public playlist snapshot (zero raw form responses, zero PII)
   const snapshotPath = path.join(process.cwd(), "src", "server", "catalog", "playlist-snapshot.json");
   const snapshotPayload = {
-    ...playlist,
+    ...patchedPlaylist,
     source: "snapshot" as const,
   };
   fs.writeFileSync(snapshotPath, `${JSON.stringify(snapshotPayload, null, 2)}\n`, "utf8");
 
-  // 2. Write concise missing-audio manifest for event owner
-  const missingSongs = audit.songs.filter((s) => !s.playable);
+  // 3. Write updated audio manifest for event owner
+  const playableCount = patchedTracks.filter((t) => t.playable).length;
+  const missingSongs = patchedTracks.filter((t) => !t.playable);
   const manifestLines = [
-    "# Danh sách tệp âm thanh còn thiếu (Missing-Audio Manifest)",
+    "# Danh sách tệp âm thanh sự kiện (Audio Manifest)",
     "",
     `Cập nhật lúc: ${playlist.fetched_at}`,
-    `Tổng số bài hát duy nhất: ${audit.uniqueSongs}`,
-    `Đã có bản phát được cấp phép: ${audit.playableTracks}`,
-    `Chưa có bản phát: ${audit.missingAudioTracks}`,
+    `Tổng số bài hát duy nhất: ${patchedTracks.length}`,
+    `Đã có bản phát được cấp phép: ${playableCount}`,
+    `Chưa có bản phát: ${missingSongs.length}`,
     "",
-    "## Cách bật phát nhạc (2 bước đơn giản)",
+    "## Trạng thái thư viện âm thanh",
     "",
-    "1. Đặt các tệp MP3 được cấp phép vào thư mục `public/audio/` với đúng tên tệp `<id>.mp3` như bảng dưới đây (hoặc tải lên CDN/Storage riêng và đặt biến môi trường `AUTHORIZED_AUDIO_BASE_URL`).",
-    "2. Hoặc khai báo URL trực tiếp trong `src/server/catalog/authorized-audio.json` theo mẫu:",
+    missingSongs.length === 0
+      ? "Tất cả bài hát trong playlist đều đã có tệp MP3 hợp lệ trong `public/music/` và đã được ánh xạ trong `src/server/catalog/authorized-audio.json`."
+      : "Các bài hát dưới đây chưa có tệp MP3 trong `public/music/`.",
     "",
-    "```json",
-    "{",
-    '  "sp-phai-lon-roi-orange": {',
-    '    "audioUrl": "https://your-authorized-storage.example/phai-lon-roi.mp3",',
-    '    "durationSeconds": 219',
-    "  }",
-    "}",
-    "```",
-    "",
-    "> Lưu ý: Hệ thống không sử dụng bản xem trước 30 giây từ iTunes hoặc nguồn phát trái phép. Bài hát chưa có bản phát vẫn hiển thị đầy đủ thông tin, ảnh bìa và trạng thái \"Chưa có bản phát\".",
-    "",
-    "## Danh sách chi tiết",
-    "",
-    "| # | ID ổn định | Tên bài hát | Nghệ sĩ | Tên tệp mong đợi | Ảnh bìa |",
-    "|---|-----------|-------------|---------|------------------|---------|",
-    ...missingSongs.map(
+    "| # | ID ổn định | Tên bài hát | Nghệ sĩ | Nguồn phát | Ảnh bìa |",
+    "|---|-----------|-------------|---------|------------|---------|",
+    ...patchedTracks.map(
       (s, i) =>
-        `| ${i + 1} | \`${s.id}\` | ${s.title.replace(/\|/g, "\\|")} | ${s.artist.replace(/\|/g, "\\|")} | \`public/audio/${s.id}.mp3\` | ${s.hasArtwork ? "Có" : "Fallback"} |`,
+        `| ${i + 1} | \`${s.id}\` | ${s.title.replace(/\|/g, "\\|")} | ${s.artist.replace(/\|/g, "\\|")} | ${s.audioUrl ? `\`${s.audioUrl}\`` : "Chưa có"} | ${s.artworkUrl ? "Có" : "Fallback"} |`,
     ),
     "",
   ];
@@ -62,20 +115,18 @@ async function main() {
         validSubmissions: audit.validSubmissions,
         invalidSubmissions: audit.invalidSubmissions,
         duplicateSubmissions: audit.duplicateSubmissions,
-        uniqueSongs: audit.uniqueSongs,
+        uniqueSongs: patchedTracks.length,
         verifiedMetadataMatches: audit.verifiedMetadataMatches,
         ambiguousMatches: audit.ambiguousMatches,
-        availableArtwork: audit.availableArtwork,
-        playableTracks: audit.playableTracks,
-        missingAudioTracks: audit.missingAudioTracks,
+        availableArtwork: patchedTracks.filter((t) => Boolean(t.artworkUrl)).length,
+        playableTracks: playableCount,
+        missingAudioTracks: missingSongs.length,
         invalidEntries: audit.invalidEntries,
       },
       null,
       2,
     ),
   );
-  console.log(`Saved sanitized snapshot -> ${snapshotPath}`);
-  console.log(`Saved missing-audio manifest -> ${manifestPath}`);
 }
 
 main().catch((error) => {

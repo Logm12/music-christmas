@@ -1,1 +1,176 @@
-{}
+{
+  "sp-a-little-dream-of-me": {
+    "audioUrl": "/music/sp-a-little-dream-of-me.mp3",
+    "fileName": "sp-a-little-dream-of-me.mp3",
+    "durationSeconds": 140,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-beo-dat-may-troi": {
+    "audioUrl": "/music/sp-beo-dat-may-troi.mp3",
+    "fileName": "sp-beo-dat-may-troi.mp3",
+    "durationSeconds": 138,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-chang-the-nao-tu-choi-mickey": {
+    "audioUrl": "/music/sp-chang-the-nao-tu-choi-mickey.mp3",
+    "fileName": "sp-chang-the-nao-tu-choi-mickey.mp3",
+    "durationSeconds": 250,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-cho-anh-nhe-hoang-dung": {
+    "audioUrl": "/music/sp-cho-anh-nhe-hoang-dung.mp3",
+    "fileName": "sp-cho-anh-nhe-hoang-dung.mp3",
+    "durationSeconds": 323,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-cho-chut-thoi": {
+    "audioUrl": "/music/sp-cho-chut-thoi.mp3",
+    "fileName": "sp-cho-chut-thoi.mp3",
+    "durationSeconds": 229,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-close-to-you-carpenters": {
+    "audioUrl": "/music/sp-close-to-you-carpenters.mp3",
+    "fileName": "sp-close-to-you-carpenters.mp3",
+    "durationSeconds": 221,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-coming-up-roses-harry-styles": {
+    "audioUrl": "/music/sp-coming-up-roses-harry-styles.mp3",
+    "fileName": "sp-coming-up-roses-harry-styles.mp3",
+    "durationSeconds": 249,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-du-bao-thoi-tiet-hom-nay-mua-grey-d": {
+    "audioUrl": "/music/sp-du-bao-thoi-tiet-hom-nay-mua-grey-d.mp3",
+    "fileName": "sp-du-bao-thoi-tiet-hom-nay-mua-grey-d.mp3",
+    "durationSeconds": 292,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-dua-em-ve-nha": {
+    "audioUrl": "/music/sp-dua-em-ve-nha.mp3",
+    "fileName": "sp-dua-em-ve-nha.mp3",
+    "durationSeconds": 250,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-funk-criminal": {
+    "audioUrl": "/music/sp-funk-criminal.mp3",
+    "fileName": "sp-funk-criminal.mp3",
+    "durationSeconds": 104,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-hampstead-ariana-grande": {
+    "audioUrl": "/music/sp-hampstead-ariana-grande.mp3",
+    "fileName": "sp-hampstead-ariana-grande.mp3",
+    "durationSeconds": 217,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-hay-trao-cho-em": {
+    "audioUrl": "/music/sp-hay-trao-cho-em.mp3",
+    "fileName": "sp-hay-trao-cho-em.mp3",
+    "durationSeconds": 251,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-het-thuong-can-nho-duc-phuc": {
+    "audioUrl": "/music/sp-het-thuong-can-nho-duc-phuc.mp3",
+    "fileName": "sp-het-thuong-can-nho-duc-phuc.mp3",
+    "durationSeconds": 284,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-laviai-wxrdie": {
+    "audioUrl": "/music/sp-laviai-wxrdie.mp3",
+    "fileName": "sp-laviai-wxrdie.mp3",
+    "durationSeconds": 205,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-mat-ket-noi-duong-domic": {
+    "audioUrl": "/music/sp-mat-ket-noi-duong-domic.mp3",
+    "fileName": "sp-mat-ket-noi-duong-domic.mp3",
+    "durationSeconds": 208,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-midnight-city-m83": {
+    "audioUrl": "/music/sp-midnight-city-m83.mp3",
+    "fileName": "sp-midnight-city-m83.mp3",
+    "durationSeconds": 243,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-moi-trau": {
+    "audioUrl": "/music/sp-moi-trau.mp3",
+    "fileName": "sp-moi-trau.mp3",
+    "durationSeconds": 214,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-neu-ngay-ay-soobin-hoang-son": {
+    "audioUrl": "/music/sp-neu-ngay-ay-soobin-hoang-son.mp3",
+    "fileName": "sp-neu-ngay-ay-soobin-hoang-son.mp3",
+    "durationSeconds": 302,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-nguoi-tinh-mua-dong-ha-anh-tuan": {
+    "audioUrl": "/music/sp-nguoi-tinh-mua-dong-ha-anh-tuan.mp3",
+    "fileName": "sp-nguoi-tinh-mua-dong-ha-anh-tuan.mp3",
+    "durationSeconds": 281,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-nhac-cua-hai-sam-hai-sam": {
+    "audioUrl": "/music/sp-nhac-cua-hai-sam-hai-sam.mp3",
+    "fileName": "sp-nhac-cua-hai-sam-hai-sam.mp3",
+    "durationSeconds": 246,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-phai-lon-roi-orange": {
+    "audioUrl": "/music/sp-phai-lon-roi-orange.mp3",
+    "fileName": "sp-phai-lon-roi-orange.mp3",
+    "durationSeconds": 222,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-ruc-ro-cody-nam-vo": {
+    "audioUrl": "/music/sp-ruc-ro-cody-nam-vo.mp3",
+    "fileName": "sp-ruc-ro-cody-nam-vo.mp3",
+    "durationSeconds": 267,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-she-will-be-loved-maroon-5": {
+    "audioUrl": "/music/sp-she-will-be-loved-maroon-5.mp3",
+    "fileName": "sp-she-will-be-loved-maroon-5.mp3",
+    "durationSeconds": 269,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-thanh-tan-vuong-binh": {
+    "audioUrl": "/music/sp-thanh-tan-vuong-binh.mp3",
+    "fileName": "sp-thanh-tan-vuong-binh.mp3",
+    "durationSeconds": 278,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-thinh-vuong-viet-nam-sang-ngoi-buitruonglinh": {
+    "audioUrl": "/music/sp-thinh-vuong-viet-nam-sang-ngoi-buitruonglinh.mp3",
+    "fileName": "sp-thinh-vuong-viet-nam-sang-ngoi-buitruonglinh.mp3",
+    "durationSeconds": 235,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-tim-em-hngle": {
+    "audioUrl": "/music/sp-tim-em-hngle.mp3",
+    "fileName": "sp-tim-em-hngle.mp3",
+    "durationSeconds": 272,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-untitled-2014-g-dragon": {
+    "audioUrl": "/music/sp-untitled-2014-g-dragon.mp3",
+    "fileName": "sp-untitled-2014-g-dragon.mp3",
+    "durationSeconds": 228,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-who-knows-daniel-caesar": {
+    "audioUrl": "/music/sp-who-knows-daniel-caesar.mp3",
+    "fileName": "sp-who-knows-daniel-caesar.mp3",
+    "durationSeconds": 223,
+    "mimeType": "audio/mpeg"
+  },
+  "sp-xuong-rong": {
+    "audioUrl": "/music/sp-xuong-rong.mp3",
+    "fileName": "sp-xuong-rong.mp3",
+    "durationSeconds": 254,
+    "mimeType": "audio/mpeg"
+  }
+}

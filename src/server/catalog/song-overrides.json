@@ -27,10 +27,11 @@
     "skipMetadataLookup": true
   },
   "nhac cua haisam": {
-    "title": "Nhạc của Hải Sâm",
+    "id": "sp-nhac-cua-hai-sam-hai-sam",
+    "title": "Thế Thôi",
     "artists": ["Hải Sâm"],
-    "classification": "ambiguous_match",
-    "skipMetadataLookup": true
+    "searchQuery": "Thế Thôi HaiSam",
+    "preserveDisplayMeta": true
   },
   "funk criminal": {
     "title": "FUNK CRIMINAL",
@@ -69,10 +70,22 @@
     "skipMetadataLookup": true
   },
   "a little dream of me": {
-    "title": "A Little Dream of Me",
-    "artists": [],
-    "classification": "ambiguous_match",
-    "skipMetadataLookup": true
+    "id": "sp-a-little-dream-of-me",
+    "title": "A Little Dream Of Me",
+    "artists": ["Công Dương", "Thảo Tâm"],
+    "searchQuery": "A Little Dream Of Me Thảo Tâm Công Dương"
+  },
+  "a little dream of me- cong duong, thao tam": {
+    "id": "sp-a-little-dream-of-me",
+    "title": "A Little Dream Of Me",
+    "artists": ["Công Dương", "Thảo Tâm"],
+    "searchQuery": "A Little Dream Of Me Thảo Tâm Công Dương"
+  },
+  "a little dream of me - thao tam ft. cong duong": {
+    "id": "sp-a-little-dream-of-me",
+    "title": "A Little Dream Of Me",
+    "artists": ["Công Dương", "Thảo Tâm"],
+    "searchQuery": "A Little Dream Of Me Thảo Tâm Công Dương"
   },
   "coming up rose - harry styles": {
     "title": "Coming Up Roses",

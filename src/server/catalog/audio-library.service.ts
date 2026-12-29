@@ -1,5 +1,4 @@
 import "server-only";
-import fs from "fs";
 import path from "path";
 import rawAudioMap from "./authorized-audio.json";
 
@@ -34,14 +33,11 @@ export function resolveAuthorizedAudio(
   options?: {
     audioMap?: Record<string, AuthorizedAudioEntry>;
     baseUrl?: string;
-    publicAudioDir?: string;
   },
 ): ResolvedAudioAsset {
   const map = options?.audioMap ?? AUTHORIZED_AUDIO_MAP;
   const entry = map[songId];
   const baseUrl = (options?.baseUrl ?? process.env.AUTHORIZED_AUDIO_BASE_URL ?? "").trim();
-  const publicAudioDir =
-    options?.publicAudioDir ?? path.join(process.cwd(), "public", "audio");
 
   if (entry?.audioUrl && isSafeAudioUrl(entry.audioUrl)) {
     return {
@@ -58,34 +54,19 @@ export function resolveAuthorizedAudio(
   if (entry?.fileName) {
     const safeFile = path.basename(entry.fileName);
     if (baseUrl && isSafeAudioUrl(baseUrl)) {
-      const joined = `${baseUrl.replace(/\/+$/, "")}/${encodeURIComponent(safeFile)}`;
       return {
-        audioUrl: joined,
+        audioUrl: `${baseUrl.replace(/\/+$/, "")}/${encodeURIComponent(safeFile)}`,
         playable: true,
         durationSeconds: entry.durationSeconds ?? null,
         mimeType: entry.mimeType ?? "audio/mpeg",
       };
     }
 
-    const localPath = path.join(publicAudioDir, safeFile);
-    if (fs.existsSync(localPath)) {
-      return {
-        audioUrl: `/audio/${encodeURIComponent(safeFile)}`,
-        playable: true,
-        durationSeconds: entry.durationSeconds ?? null,
-        mimeType: entry.mimeType ?? "audio/mpeg",
-      };
-    }
-  }
-
-  // Convention check: public/audio/<stable-id>.mp3
-  const defaultFile = `${songId}.mp3`;
-  if (fs.existsSync(path.join(publicAudioDir, defaultFile))) {
     return {
-      audioUrl: `/audio/${encodeURIComponent(defaultFile)}`,
+      audioUrl: `/music/${encodeURIComponent(safeFile)}`,
       playable: true,
-      durationSeconds: entry?.durationSeconds ?? null,
-      mimeType: "audio/mpeg",
+      durationSeconds: entry.durationSeconds ?? null,
+      mimeType: entry.mimeType ?? "audio/mpeg",
     };
   }
 
