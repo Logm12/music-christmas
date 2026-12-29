@@ -43,8 +43,10 @@ export function MusicCard({
       data-track-id={track.id}
       data-playable={playable ? "true" : "false"}
       data-active={isCurrent ? "true" : "false"}
+      onClick={playable ? handleActivate : undefined}
       className={[
         "group relative flex h-full flex-col rounded-[12px] bg-[#181818] p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#282828] sm:p-3.5",
+        playable ? "cursor-pointer" : "",
         isCurrent ? "ring-1 ring-[#22c55e]/60 bg-[#222222]" : "",
         className,
       ]
@@ -75,7 +77,7 @@ export function MusicCard({
         {isCurrent ? (
           <span
             aria-hidden="true"
-            className="absolute left-2.5 top-2.5 flex items-end gap-[2px] rounded-full bg-black/70 px-2 py-1.5 backdrop-blur-sm"
+            className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-end gap-[2px] rounded-full bg-black/70 px-2 py-1.5 backdrop-blur-sm"
           >
             <span
               className={`h-2.5 w-[2.5px] rounded-full bg-[#22c55e] ${activePlaying ? "sp-eq-bar" : ""}`}
@@ -93,19 +95,22 @@ export function MusicCard({
         {playable ? (
           <button
             type="button"
-            onClick={handleActivate}
+            onClick={(event) => {
+              event.stopPropagation();
+              handleActivate();
+            }}
             aria-label={activePlaying ? `Tạm dừng ${track.title}` : `Phát ${track.title}`}
             className={[
-              "absolute bottom-2.5 right-2.5 grid h-11 w-11 place-items-center rounded-full bg-[#22c55e] text-[#081a0f] shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-all duration-200 hover:scale-105 hover:bg-[#34d36f] focus-visible:opacity-100 focus-visible:translate-y-0",
+              "absolute bottom-2 right-2 z-20 grid h-10 w-10 place-items-center rounded-full bg-[#22c55e] text-[#081a0f] shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-all duration-200 hover:scale-105 hover:bg-[#34d36f] focus-visible:opacity-100 focus-visible:translate-y-0 sm:bottom-2.5 sm:right-2.5 sm:h-11 sm:w-11",
               isCurrent
                 ? "translate-y-0 opacity-100"
-                : "translate-y-0 opacity-100 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100",
+                : "translate-y-0 opacity-100 [@media(hover:hover)_and_(pointer:fine)]:translate-y-2 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-y-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100",
             ].join(" ")}
           >
             {activePlaying ? (
-              <Pause className="h-5 w-5 fill-current" aria-hidden="true" />
+              <Pause className="h-4.5 w-4.5 fill-current sm:h-5 sm:w-5" aria-hidden="true" />
             ) : (
-              <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+              <Play className="ml-0.5 h-4.5 w-4.5 fill-current sm:h-5 sm:w-5" aria-hidden="true" />
             )}
           </button>
         ) : null}

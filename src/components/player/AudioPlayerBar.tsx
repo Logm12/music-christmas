@@ -164,8 +164,7 @@ export function AudioPlayerBar() {
                 type="button"
                 onClick={() => void togglePlayPause()}
                 aria-label={isPlaying ? "Tạm dừng" : "Phát nhạc"}
-                disabled={isBusy}
-                className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#121212] transition-transform hover:scale-105 disabled:opacity-60"
+                className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#121212] transition-transform hover:scale-105"
               >
                 {isBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

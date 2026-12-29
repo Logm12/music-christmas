@@ -337,6 +337,58 @@ test.describe("Secret Playlist 2026 — Inline Reveal, Search, Carousel & Player
       () => document.querySelector("audio")?.paused,
     );
     expect(pausedAfterTypingSpace).toBe(false);
+
+    // Clicking anywhere on a playable card (outside circular button) toggles playback
+    await page.getByRole("button", { name: "Xóa tìm kiếm" }).click();
+    const midnightCard = page.locator('[data-track-id="sp-midnight-city-m83"]');
+    await midnightCard.locator("h3").click();
+    await expect(playerBar).toContainText("Midnight City");
+  });
+
+  test("tapping FallbackCoverArt card play button on mobile touch viewport succeeds without pointer interception", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    try {
+      await installAudioRoutes(page);
+      const fallbackPlayablePlaylist: PublicPlaylistDTO = {
+        ...SAMPLE_PLAYLIST,
+        tracks: [
+          makeTrack({
+            id: "sp-fallback-touch-test",
+            title: "Đưa Em Về Nhà",
+            artist: "Chưa rõ nghệ sĩ",
+            artworkUrl: null,
+            audioUrl: "http://127.0.0.1:3100/__test-audio/track-1.mp3",
+            playable: true,
+            sort_order: 1,
+            cover_tone: "a",
+            cover_mark: "01",
+          }),
+        ],
+      };
+      await page.route("**/api/playlist", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(fallbackPlayablePlaylist),
+        });
+      });
+
+      await page.goto("/");
+      await page.getByRole("button", { name: PUBLIC_COPY.CTA_OPEN }).tap();
+      const card = page.locator('[data-track-id="sp-fallback-touch-test"]');
+      await expect(card).toBeVisible();
+      await card.getByRole("button", { name: "Phát Đưa Em Về Nhà" }).tap();
+      await expect(page.getByTestId("audio-player-bar")).toContainText("Đưa Em Về Nhà");
+    } finally {
+      await context.close();
+    }
   });
 
   test("handles playlist API failure inside expanded panel without restoring old homepage error", async ({

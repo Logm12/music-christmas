@@ -204,10 +204,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           setDuration(playback.duration_seconds);
         }
 
-        audio.src = playback.url;
+        const currentResolvedSrc = audio.getAttribute("src");
+        if (!audio.paused) {
+          audio.pause();
+        }
         audio.volume = volume;
         audio.muted = muted;
-        audio.load();
+        if (currentResolvedSrc !== playback.url) {
+          audio.src = playback.url;
+        } else {
+          audio.load();
+        }
 
         if (shouldSeek && options?.resumeTime) {
           const seekTarget = options.resumeTime;
@@ -223,30 +230,41 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (autoPlay) {
-          try {
-            await audio.play();
-            if (selectionGenRef.current === generation) {
-              setState("playing");
+          const attemptPlay = async (allowAbortRetry: boolean): Promise<void> => {
+            try {
+              await audio.play();
+              if (selectionGenRef.current === generation) {
+                setState("playing");
+              }
+            } catch (playErr) {
+              if (selectionGenRef.current !== generation) return;
+              const domErr = playErr as DOMException | undefined;
+              if (domErr?.name === "NotAllowedError") {
+                setState("paused");
+                setError({
+                  code: "AUTOPLAY_BLOCKED",
+                  message: "Trình duyệt chặn tự phát. Bấm Phát để tiếp tục nghe.",
+                  canRetry: true,
+                });
+              } else if (domErr?.name === "AbortError") {
+                if (allowAbortRetry) {
+                  await new Promise((resolve) => setTimeout(resolve, 120));
+                  if (selectionGenRef.current !== generation) return;
+                  await attemptPlay(false);
+                } else if (selectionGenRef.current === generation) {
+                  setState("paused");
+                }
+              } else {
+                setState("error");
+                setError({
+                  code: "PLAY_FAILED",
+                  message: "Không thể phát bài hát này. Bạn có thể thử lại.",
+                  canRetry: true,
+                });
+              }
             }
-          } catch (playErr) {
-            if (selectionGenRef.current !== generation) return;
-            const domErr = playErr as DOMException | undefined;
-            if (domErr?.name === "NotAllowedError") {
-              setState("paused");
-              setError({
-                code: "AUTOPLAY_BLOCKED",
-                message: "Trình duyệt chặn tự phát. Bấm Phát để tiếp tục nghe.",
-                canRetry: true,
-              });
-            } else if (domErr?.name !== "AbortError") {
-              setState("error");
-              setError({
-                code: "PLAY_FAILED",
-                message: "Không thể phát bài hát này. Bạn có thể thử lại.",
-                canRetry: true,
-              });
-            }
-          }
+          };
+          await attemptPlay(true);
         } else {
           setState("paused");
         }

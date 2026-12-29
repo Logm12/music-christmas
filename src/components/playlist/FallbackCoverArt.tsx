@@ -55,7 +55,9 @@ export function FallbackCoverArt({
     <div
       role="img"
       aria-label={`Ảnh bìa minh họa cho ${title}${artist ? ` - ${artist}` : ""}`}
-      className={`relative flex aspect-square h-full w-full select-none flex-col items-center justify-center overflow-hidden bg-gradient-to-br ${palette.bg}`}
+      className={`isolate pointer-events-none relative flex aspect-square h-full w-full select-none flex-col items-center justify-center overflow-hidden bg-gradient-to-br ${
+        compact ? "" : "pb-3 sm:pb-0"
+      } ${palette.bg}`}
     >
       {/* Subtle vinyl groove rings */}
       <span
