@@ -8,10 +8,16 @@ import {
 } from "@/components/player/player-engine";
 import { PLAYBACK_CONFIG, type PlaybackDTO, type PublicTrackDTO } from "@/shared/contracts";
 
-const makeTrack = (id: string, title: string): PublicTrackDTO => ({
+const makeTrack = (id: string, title: string, playable = true): PublicTrackDTO => ({
   id,
   title,
   artist: "Nghệ sĩ",
+  artists: ["Nghệ sĩ"],
+  album: null,
+  artworkUrl: null,
+  audioUrl: playable ? `https://example.com/${id}.mp3` : null,
+  duration: 180,
+  playable,
   version_label: null,
   selection_count: 1,
   duration_seconds: 180,

@@ -102,9 +102,67 @@ button {
   animation: sp-vinyl-spin 18s linear infinite;
 }
 
+.sp-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sp-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.sp-reveal-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    grid-template-rows 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease,
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sp-reveal-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sp-reveal-inner {
+  overflow: hidden;
+}
+
+@keyframes sp-eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.sp-eq-bar {
+  transform-origin: bottom;
+  animation: sp-eq-bar 900ms ease-in-out infinite;
+}
+
+.sp-eq-bar:nth-child(2) {
+  animation-delay: 180ms;
+}
+
+.sp-eq-bar:nth-child(3) {
+  animation-delay: 360ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sp-vinyl-spinning {
+  .sp-vinyl-spinning,
+  .sp-eq-bar {
     animation: none !important;
+  }
+
+  .sp-reveal-panel {
+    transition-duration: 0.01ms !important;
   }
 
   *,

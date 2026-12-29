@@ -17,14 +17,27 @@ import {
   type PlayerErrorState,
   type PlayerPlaybackState,
   type PublicTrackDTO,
+  type RepeatMode,
 } from "@/shared/contracts";
 import {
+  buildShuffleOrder,
   createQueueSnapshot,
-  getNextQueueIndex,
-  getPreviousQueueIndex,
+  findFirstPlayableIndex,
+  getNextPlayableIndex,
+  getPreviousPlayableIndex,
   isClientPlaybackFresh,
+  isTrackPlayable,
   shouldRestoreSeekPosition,
 } from "./player-engine";
+
+const PREFS_STORAGE_KEY = "sp_player_prefs_v1";
+
+interface PersistedPlayerPrefs {
+  volume?: number;
+  muted?: boolean;
+  shuffle?: boolean;
+  repeatMode?: RepeatMode;
+}
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
@@ -36,6 +49,14 @@ export function usePlayer(): PlayerContextValue {
   return ctx;
 }
 
+function isEditableOrInteractiveElement(el: Element | null): boolean {
+  if (!el) return false;
+  const tag = el.tagName.toLowerCase();
+  if (["input", "textarea", "select", "button", "a"].includes(tag)) return true;
+  if ((el as HTMLElement).isContentEditable) return true;
+  return Boolean(el.closest('[contenteditable="true"], [role="slider"]'));
+}
+
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const selectionGenRef = useRef(0);
@@ -43,8 +64,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const activePlaybackRef = useRef<PlaybackDTO | null>(null);
   const retryCountForSelectionRef = useRef(0);
   const sheetTriggerRef = useRef<HTMLElement | null>(null);
+  const prefsHydratedRef = useRef(false);
 
   const [queue, setQueue] = useState<PublicTrackDTO[]>([]);
+  const [shuffleOrder, setShuffleOrder] = useState<number[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const [state, setState] = useState<PlayerPlaybackState>("idle");
   const [currentTime, setCurrentTime] = useState(0);
@@ -52,10 +75,59 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<PlayerErrorState | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
+  const [shuffle, setShuffle] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>("off");
+  const [volume, setVolumeState] = useState(0.85);
+  const [muted, setMuted] = useState(false);
+
   const currentTrack =
     currentIndex !== null && currentIndex >= 0 && currentIndex < queue.length
       ? queue[currentIndex]
       : null;
+
+  // Hydrate persisted preferences WITHOUT auto-starting audio
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as PersistedPlayerPrefs;
+        if (typeof parsed.volume === "number" && Number.isFinite(parsed.volume)) {
+          setVolumeState(Math.max(0, Math.min(1, parsed.volume)));
+        }
+        if (typeof parsed.muted === "boolean") {
+          setMuted(parsed.muted);
+        }
+        if (typeof parsed.shuffle === "boolean") {
+          setShuffle(parsed.shuffle);
+        }
+        if (parsed.repeatMode === "off" || parsed.repeatMode === "all" || parsed.repeatMode === "one") {
+          setRepeatMode(parsed.repeatMode);
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    } finally {
+      prefsHydratedRef.current = true;
+    }
+  }, []);
+
+  // Persist preferences & keep <audio> volume/muted in sync
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.volume = volume;
+      audio.muted = muted;
+    }
+    if (!prefsHydratedRef.current) return;
+    try {
+      window.localStorage.setItem(
+        PREFS_STORAGE_KEY,
+        JSON.stringify({ volume, muted, shuffle, repeatMode }),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [volume, muted, shuffle, repeatMode]);
 
   const startTrackAtIndex = useCallback(
     async (
@@ -68,6 +140,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const audio = audioRef.current;
       if (!targetTrack || !audio) return;
 
+      if (!isTrackPlayable(targetTrack)) {
+        setError({
+          code: "PLAYBACK_UNAVAILABLE",
+          message: "Bài hát chưa có bản phát được cấp phép.",
+          canRetry: false,
+        });
+        setState("error");
+        return;
+      }
+
       const generation = ++selectionGenRef.current;
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -76,22 +158,34 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (!options?.isRefreshRetry) {
         retryCountForSelectionRef.current = 0;
         setCurrentTime(0);
-        setDuration(targetTrack.duration_seconds ?? 0);
+        setDuration(targetTrack.duration ?? targetTrack.duration_seconds ?? 0);
       }
 
       setError(null);
       setState("loading");
 
       try {
-        let playback = activePlaybackRef.current;
-        const needsFetch =
-          options?.isRefreshRetry ||
-          !playback ||
-          playback.track_id !== targetTrack.id ||
-          !isClientPlaybackFresh(playback);
+        let playback: PlaybackDTO | null = activePlaybackRef.current;
 
-        if (needsFetch || !playback) {
-          playback = await apiClient.getTrackPlayback(targetTrack.id, controller.signal);
+        if (targetTrack.audioUrl) {
+          playback = {
+            track_id: targetTrack.id,
+            asset_id: targetTrack.id,
+            asset_version: 1,
+            url: targetTrack.audioUrl,
+            expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
+            duration_seconds: targetTrack.duration ?? targetTrack.duration_seconds ?? 0,
+          };
+        } else {
+          const needsFetch =
+            options?.isRefreshRetry ||
+            !playback ||
+            playback.track_id !== targetTrack.id ||
+            !isClientPlaybackFresh(playback);
+
+          if (needsFetch || !playback) {
+            playback = await apiClient.getTrackPlayback(targetTrack.id, controller.signal);
+          }
         }
 
         if (selectionGenRef.current !== generation || controller.signal.aborted) {
@@ -106,9 +200,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         );
 
         activePlaybackRef.current = playback;
-        setDuration(playback.duration_seconds || targetTrack.duration_seconds || 0);
+        if (playback.duration_seconds > 0) {
+          setDuration(playback.duration_seconds);
+        }
 
         audio.src = playback.url;
+        audio.volume = volume;
+        audio.muted = muted;
         audio.load();
 
         if (shouldSeek && options?.resumeTime) {
@@ -168,29 +266,60 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [],
+    [muted, volume],
   );
 
   const loadTrack = useCallback(
     async (track: PublicTrackDTO, queueSnapshot?: PublicTrackDTO[], autoPlay = true) => {
+      if (!isTrackPlayable(track)) return;
+
+      // Toggle play/pause when clicking the currently active track card
+      if (currentTrack?.id === track.id && audioRef.current?.src) {
+        const audio = audioRef.current;
+        if (!audio.paused) {
+          audio.pause();
+          setState("paused");
+          return;
+        }
+        try {
+          setError(null);
+          await audio.play();
+          setState("playing");
+          return;
+        } catch {
+          // Fall through to reload stream below
+        }
+      }
+
       const sourceList = queueSnapshot ?? (queue.length > 0 ? queue : [track]);
       const { snapshot, index } = createQueueSnapshot(sourceList, track);
       setQueue(snapshot);
       setCurrentIndex(index);
+      if (shuffle) {
+        setShuffleOrder(buildShuffleOrder(snapshot.length, index));
+      } else {
+        setShuffleOrder(Array.from({ length: snapshot.length }, (_, i) => i));
+      }
       await startTrackAtIndex(snapshot, index, autoPlay);
     },
-    [queue, startTrackAtIndex],
+    [currentTrack?.id, queue, shuffle, startTrackAtIndex],
   );
 
   const playPlaylist = useCallback(
     async (tracks: PublicTrackDTO[]) => {
-      if (tracks.length === 0) return;
+      const firstPlayable = findFirstPlayableIndex(tracks);
+      if (firstPlayable === null) return;
       const snapshot = [...tracks];
       setQueue(snapshot);
-      setCurrentIndex(0);
-      await startTrackAtIndex(snapshot, 0, true);
+      setCurrentIndex(firstPlayable);
+      setShuffleOrder(
+        shuffle
+          ? buildShuffleOrder(snapshot.length, firstPlayable)
+          : Array.from({ length: snapshot.length }, (_, i) => i),
+      );
+      await startTrackAtIndex(snapshot, firstPlayable, true);
     },
-    [startTrackAtIndex],
+    [shuffle, startTrackAtIndex],
   );
 
   const pause = useCallback(() => {
@@ -211,7 +340,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
 
     const playback = activePlaybackRef.current;
-    if (!playback || playback.track_id !== currentTrack.id || !isClientPlaybackFresh(playback)) {
+    const needsRefresh =
+      !playback ||
+      playback.track_id !== currentTrack.id ||
+      (!currentTrack.audioUrl && !isClientPlaybackFresh(playback));
+
+    if (needsRefresh) {
       await startTrackAtIndex(queue, currentIndex, true, {
         isRefreshRetry: true,
         resumeTime: audio.currentTime,
@@ -234,30 +368,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentIndex, currentTrack, queue, startTrackAtIndex]);
 
-  const seek = useCallback((seconds: number) => {
-    const audio = audioRef.current;
-    if (!audio || !Number.isFinite(seconds)) return;
-    const clamped = Math.max(0, Math.min(seconds, audio.duration || duration || seconds));
-    audio.currentTime = clamped;
-    setCurrentTime(clamped);
-  }, [duration]);
+  const seek = useCallback(
+    (seconds: number) => {
+      const audio = audioRef.current;
+      if (!audio || !Number.isFinite(seconds)) return;
+      const maxDuration =
+        Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration;
+      const clamped = Math.max(0, Math.min(seconds, maxDuration || seconds));
+      audio.currentTime = clamped;
+      setCurrentTime(clamped);
+    },
+    [duration],
+  );
 
   const next = useCallback(async () => {
-    const nextIndex = getNextQueueIndex(currentIndex, queue.length);
-    if (nextIndex === null) {
+    const nextIdx = getNextPlayableIndex({
+      queue,
+      currentIndex,
+      repeatMode,
+      shuffle,
+      shuffleOrder,
+      automatic: false,
+    });
+    if (nextIdx === null) {
       setState("ended");
       return;
     }
-    setCurrentIndex(nextIndex);
-    await startTrackAtIndex(queue, nextIndex, true);
-  }, [currentIndex, queue, startTrackAtIndex]);
+    setCurrentIndex(nextIdx);
+    await startTrackAtIndex(queue, nextIdx, true);
+  }, [currentIndex, queue, repeatMode, shuffle, shuffleOrder, startTrackAtIndex]);
 
   const previous = useCallback(async () => {
-    const prevIndex = getPreviousQueueIndex(currentIndex, queue.length);
-    if (prevIndex === null) return;
-    setCurrentIndex(prevIndex);
-    await startTrackAtIndex(queue, prevIndex, true);
-  }, [currentIndex, queue, startTrackAtIndex]);
+    const audio = audioRef.current;
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      return;
+    }
+
+    const prevIdx = getPreviousPlayableIndex({
+      queue,
+      currentIndex,
+      repeatMode,
+      shuffle,
+      shuffleOrder,
+    });
+    if (prevIdx === null) return;
+    setCurrentIndex(prevIdx);
+    await startTrackAtIndex(queue, prevIdx, true);
+  }, [currentIndex, queue, repeatMode, shuffle, shuffleOrder, startTrackAtIndex]);
 
   const retryCurrent = useCallback(async () => {
     if (currentIndex === null || !queue[currentIndex]) return;
@@ -267,6 +426,40 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       expectedAssetId: activePlaybackRef.current?.asset_id ?? null,
     });
   }, [currentIndex, currentTime, queue, startTrackAtIndex]);
+
+  const toggleShuffle = useCallback(() => {
+    setShuffle((prev) => {
+      const nextShuffle = !prev;
+      if (queue.length > 0) {
+        setShuffleOrder(
+          nextShuffle
+            ? buildShuffleOrder(queue.length, currentIndex)
+            : Array.from({ length: queue.length }, (_, i) => i),
+        );
+      }
+      return nextShuffle;
+    });
+  }, [currentIndex, queue.length]);
+
+  const cycleRepeatMode = useCallback(() => {
+    setRepeatMode((prev) => {
+      if (prev === "off") return "all";
+      if (prev === "all") return "one";
+      return "off";
+    });
+  }, []);
+
+  const setVolume = useCallback((nextVolume: number) => {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(nextVolume) ? nextVolume : 0.85));
+    setVolumeState(clamped);
+    if (clamped > 0) {
+      setMuted(false);
+    }
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => !prev);
+  }, []);
 
   const openSheet = useCallback((triggerElement?: HTMLElement | null) => {
     if (triggerElement) sheetTriggerRef.current = triggerElement;
@@ -321,7 +514,23 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
     };
     const onEnded = () => {
-      const nextIdx = getNextQueueIndex(currentIndex, queue.length);
+      if (repeatMode === "one") {
+        audio.currentTime = 0;
+        setCurrentTime(0);
+        void audio.play().catch(() => {
+          setState("paused");
+        });
+        return;
+      }
+
+      const nextIdx = getNextPlayableIndex({
+        queue,
+        currentIndex,
+        repeatMode,
+        shuffle,
+        shuffleOrder,
+        automatic: true,
+      });
       if (nextIdx === null) {
         setState("ended");
         return;
@@ -330,10 +539,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       void startTrackAtIndex(queue, nextIdx, true);
     };
     const onAudioError = () => {
-      // Refresh playback URL at most ONCE per user track selection
       if (
         currentIndex !== null &&
         queue[currentIndex] &&
+        !queue[currentIndex].audioUrl &&
         retryCountForSelectionRef.current < 1
       ) {
         retryCountForSelectionRef.current += 1;
@@ -370,7 +579,34 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onAudioError);
     };
-  }, [currentIndex, queue, startTrackAtIndex]);
+  }, [currentIndex, queue, repeatMode, shuffle, shuffleOrder, startTrackAtIndex]);
+
+  // Keyboard playback shortcuts (strictly ignored inside search/input/buttons)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!currentTrack) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableOrInteractiveElement(document.activeElement)) return;
+
+      const key = event.key.toLowerCase();
+      if (key === " " || key === "k") {
+        event.preventDefault();
+        void togglePlayPause();
+      } else if (key === "m") {
+        event.preventDefault();
+        toggleMute();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        seek(currentTime + 5);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        seek(currentTime - 5);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [currentTime, currentTrack, seek, toggleMute, togglePlayPause]);
 
   // Progressive enhancement: Media Session API
   useEffect(() => {
@@ -381,14 +617,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: currentTrack.title,
         artist: currentTrack.artist,
-        album: "Secret Playlist — 29.12.2026",
+        album: currentTrack.album ?? "Secret Playlist — 29.12.2026",
+        artwork: currentTrack.artworkUrl
+          ? [{ src: currentTrack.artworkUrl, sizes: "600x600", type: "image/jpeg" }]
+          : [],
       });
       navigator.mediaSession.setActionHandler("play", () => void togglePlayPause());
       navigator.mediaSession.setActionHandler("pause", pause);
       navigator.mediaSession.setActionHandler("nexttrack", () => void next());
       navigator.mediaSession.setActionHandler("previoustrack", () => void previous());
     } catch {
-      // MediaSession is optional progressive enhancement
+      // Optional progressive enhancement
     }
   }, [currentTrack, next, pause, previous, togglePlayPause]);
 
@@ -416,6 +655,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       duration,
       error,
       isSheetOpen,
+      shuffle,
+      repeatMode,
+      volume,
+      muted,
       loadTrack,
       playPlaylist,
       togglePlayPause,
@@ -424,6 +667,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       next,
       previous,
       retryCurrent,
+      toggleShuffle,
+      cycleRepeatMode,
+      setVolume,
+      toggleMute,
       openSheet,
       closeSheet,
       stopAndReset,
@@ -437,6 +684,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       duration,
       error,
       isSheetOpen,
+      shuffle,
+      repeatMode,
+      volume,
+      muted,
       loadTrack,
       playPlaylist,
       togglePlayPause,
@@ -445,6 +696,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       next,
       previous,
       retryCurrent,
+      toggleShuffle,
+      cycleRepeatMode,
+      setVolume,
+      toggleMute,
       openSheet,
       closeSheet,
       stopAndReset,

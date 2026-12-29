@@ -1,5 +1,6 @@
 import { getPublicPlaylist } from "@/server/catalog/playlist.service";
 import type { PublicTrackDTO } from "@/shared/contracts";
+import { PublicCardShell } from "@/components/ui/PublicCardShell";
 import { SubmitRequestForm } from "@/features/requests/SubmitRequestForm";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +18,11 @@ export default async function SubmitSongPage() {
   }
 
   return (
-    <SubmitRequestForm
-      publishedTracks={publishedTracks}
-      acceptingRequests={acceptingRequests}
-    />
+    <PublicCardShell>
+      <SubmitRequestForm
+        publishedTracks={publishedTracks}
+        acceptingRequests={acceptingRequests}
+      />
+    </PublicCardShell>
   );
 }

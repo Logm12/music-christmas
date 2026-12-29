@@ -1,17 +1,65 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
-import { DEFAULT_EVENT_ID } from "@/lib/supabase/env";
-import { createServiceRoleClient } from "@/lib/supabase/server";
 import type { EventSettingsRow, TrackRow } from "@/lib/supabase/database.types";
 import {
   COVER_TONES,
-  PLAYBACK_CONFIG,
+  EVENT_DEFAULTS,
+  GOOGLE_SHEETS_DEFAULTS,
   type CoverTone,
   type PublicEventSettingsDTO,
   type PublicPlaylistDTO,
   type PublicTrackDTO,
 } from "@/shared/contracts";
-import { AppError } from "@/server/errors";
+import { resolveAuthorizedAudio } from "./audio-library.service";
+import { fetchMusicColumnFromGoogleSheets, type GoogleSheetsConfig } from "./google-sheets.service";
+import { enrichSongsWithBoundedConcurrency, lookupSongMetadata } from "./metadata.service";
+import { normalizeSongSubmissions, type NormalizedUniqueSong } from "./song-normalizer";
+import rawSnapshot from "./playlist-snapshot.json";
+
+export interface PlaylistAuditSummary {
+  totalNonEmpty: number;
+  validSubmissions: number;
+  invalidSubmissions: number;
+  duplicateSubmissions: number;
+  uniqueSongs: number;
+  verifiedMetadataMatches: number;
+  ambiguousMatches: number;
+  availableArtwork: number;
+  playableTracks: number;
+  missingAudioTracks: number;
+  invalidEntries: string[];
+  songs: Array<{
+    id: string;
+    title: string;
+    artist: string;
+    selectionCount: number;
+    hasArtwork: boolean;
+    playable: boolean;
+    classification: string;
+    album: string | null;
+    durationSeconds: number | null;
+  }>;
+}
+
+interface CacheEntry {
+  data: PublicPlaylistDTO;
+  cachedAtMs: number;
+}
+
+let lastKnownGoodCache: CacheEntry | null = null;
+
+export function clearPlaylistCacheForTests(): void {
+  lastKnownGoodCache = null;
+}
+
+export function getDefaultPublicEventSettings(): PublicEventSettingsDTO {
+  return {
+    title: EVENT_DEFAULTS.NAME,
+    event_date_label: EVENT_DEFAULTS.SHORT_DATE,
+    intro_text: EVENT_DEFAULTS.INTRO,
+    accepting_requests: true,
+    playlist_enabled: true,
+  };
+}
 
 export function toPublicEventSettingsDTO(row: EventSettingsRow): PublicEventSettingsDTO {
   return {
@@ -30,15 +78,23 @@ export function buildPublicTrackProjection(params: {
 }): PublicTrackDTO[] {
   return params.tracks.map((track, index) => {
     const coverTone: CoverTone = COVER_TONES[index % COVER_TONES.length];
+    const durationSeconds = track.active_asset_id
+      ? (params.assetDurations.get(track.active_asset_id) ?? null)
+      : null;
+
     return {
       id: track.id,
       title: track.title,
       artist: track.artist,
+      artists: [track.artist],
+      album: null,
+      artworkUrl: null,
+      audioUrl: null,
+      duration: durationSeconds,
+      playable: Boolean(track.active_asset_id && durationSeconds),
       version_label: track.version_label,
       selection_count: params.selectionCounts.get(track.id) ?? 0,
-      duration_seconds: track.active_asset_id
-        ? (params.assetDurations.get(track.active_asset_id) ?? null)
-        : null,
+      duration_seconds: durationSeconds,
       sort_order: track.sort_order,
       published_at: track.published_at ?? track.created_at,
       cover_tone: coverTone,
@@ -47,105 +103,218 @@ export function buildPublicTrackProjection(params: {
   });
 }
 
-async function fetchPublicPlaylistUncached(): Promise<PublicPlaylistDTO> {
-  const supabase = createServiceRoleClient();
+export function isValidPublicPlaylistDTO(candidate: unknown): candidate is PublicPlaylistDTO {
+  if (!candidate || typeof candidate !== "object") return false;
+  const obj = candidate as Partial<PublicPlaylistDTO>;
+  if (!obj.event || typeof obj.event !== "object") return false;
+  if (!Array.isArray(obj.tracks)) return false;
+  if (typeof obj.fetched_at !== "string") return false;
 
-  const { data: eventRow, error: eventError } = await supabase
-    .from("event_settings")
-    .select(
-      "id, singleton_guard, title, event_date_label, intro_text, accepting_requests, playlist_enabled, revision, created_at, updated_at",
-    )
-    .eq("id", DEFAULT_EVENT_ID)
-    .single<EventSettingsRow>();
-
-  if (eventError || !eventRow) {
-    throw new AppError(503, "SERVICE_UNAVAILABLE", "Không tải được cấu hình sự kiện.");
+  for (const track of obj.tracks) {
+    if (!track || typeof track.id !== "string" || typeof track.title !== "string") {
+      return false;
+    }
   }
+  return true;
+}
 
-  const event = toPublicEventSettingsDTO(eventRow);
+function getSnapshotFallback(): PublicPlaylistDTO | null {
+  const snapshot = rawSnapshot as unknown;
+  if (isValidPublicPlaylistDTO(snapshot) && snapshot.tracks.length > 0) {
+    return {
+      ...snapshot,
+      source: "snapshot",
+    };
+  }
+  return null;
+}
+
+export async function buildLivePlaylistFromGoogleSheets(options?: {
+  sheetsConfig?: Partial<GoogleSheetsConfig>;
+  fetchImpl?: typeof fetch;
+  metadataFetchImpl?: typeof fetch;
+  skipMetadata?: boolean;
+}): Promise<{ playlist: PublicPlaylistDTO; audit: PlaylistAuditSummary }> {
+  const sheetData = await fetchMusicColumnFromGoogleSheets({
+    config: options?.sheetsConfig,
+    fetchImpl: options?.fetchImpl,
+  });
+
+  const normalized = normalizeSongSubmissions(sheetData.rawResponses);
   const fetchedAt = new Date().toISOString();
 
-  if (!event.playlist_enabled) {
+  const metadataResults = options?.skipMetadata
+    ? normalized.uniqueSongs.map(() => null)
+    : await enrichSongsWithBoundedConcurrency(
+        normalized.uniqueSongs,
+        GOOGLE_SHEETS_DEFAULTS.METADATA_CONCURRENCY,
+        (song: NormalizedUniqueSong) =>
+          lookupSongMetadata({
+            title: song.title,
+            artists: song.artists,
+            searchQuery: song.searchQuery,
+            skipMetadataLookup: song.skipMetadataLookup,
+            fetchImpl: options?.metadataFetchImpl,
+          }),
+      );
+
+  let verifiedMetadataMatches = 0;
+  let ambiguousMatches = 0;
+  let availableArtwork = 0;
+  let playableTracks = 0;
+
+  const auditSongs: PlaylistAuditSummary["songs"] = [];
+
+  const tracks: PublicTrackDTO[] = normalized.uniqueSongs.map((song, index) => {
+    const meta = metadataResults[index];
+    const audio = resolveAuthorizedAudio(song.id);
+
+    const displayTitle = meta?.title ?? song.title;
+    const displayArtists = meta?.artists && meta.artists.length > 0 ? meta.artists : song.artists;
+    const artistDisplay =
+      displayArtists.length > 0 ? displayArtists.join(", ") : "Chưa rõ nghệ sĩ";
+    const durationSeconds = audio.durationSeconds ?? meta?.durationSeconds ?? null;
+    const artworkUrl = meta?.artworkUrl ?? null;
+    const coverTone: CoverTone = COVER_TONES[index % COVER_TONES.length];
+
+    const classification = meta
+      ? "verified_match"
+      : song.classification === "partial_match"
+        ? "partial_match"
+        : "ambiguous_match";
+
+    if (meta) verifiedMetadataMatches += 1;
+    if (classification === "ambiguous_match") ambiguousMatches += 1;
+    if (artworkUrl) availableArtwork += 1;
+    if (audio.playable) playableTracks += 1;
+
+    auditSongs.push({
+      id: song.id,
+      title: displayTitle,
+      artist: artistDisplay,
+      selectionCount: song.selectionCount,
+      hasArtwork: Boolean(artworkUrl),
+      playable: audio.playable,
+      classification,
+      album: meta?.album ?? null,
+      durationSeconds,
+    });
+
+    // Strictly sanitized public DTO: no raw submissions, no internal classifications, no PII
     return {
-      event,
-      tracks: [],
-      fetched_at: fetchedAt,
+      id: song.id,
+      title: displayTitle,
+      artist: artistDisplay,
+      artists: displayArtists,
+      album: meta?.album ?? null,
+      artworkUrl,
+      audioUrl: audio.audioUrl,
+      duration: durationSeconds,
+      playable: audio.playable,
+      version_label: song.versionLabel,
+      selection_count: song.selectionCount,
+      duration_seconds: durationSeconds,
+      sort_order: index + 1,
+      published_at: fetchedAt,
+      cover_tone: coverTone,
+      cover_mark: String(index + 1).padStart(2, "0"),
+    };
+  });
+
+  const playlist: PublicPlaylistDTO = {
+    event: getDefaultPublicEventSettings(),
+    tracks,
+    fetched_at: fetchedAt,
+    source: "google_sheets",
+  };
+
+  const audit: PlaylistAuditSummary = {
+    totalNonEmpty: normalized.totalNonEmpty,
+    validSubmissions: normalized.validSubmissions,
+    invalidSubmissions: normalized.invalidSubmissions,
+    duplicateSubmissions: normalized.duplicateSubmissions,
+    uniqueSongs: normalized.uniqueSongs.length,
+    verifiedMetadataMatches,
+    ambiguousMatches,
+    availableArtwork,
+    playableTracks,
+    missingAudioTracks: tracks.length - playableTracks,
+    invalidEntries: normalized.invalidEntries,
+    songs: auditSongs,
+  };
+
+  return { playlist, audit };
+}
+
+export async function getPublicPlaylist(options?: {
+  forceRefresh?: boolean;
+  allowSnapshotFallback?: boolean;
+  fetchImpl?: typeof fetch;
+  metadataFetchImpl?: typeof fetch;
+  nowMs?: number;
+  skipMetadata?: boolean;
+}): Promise<PublicPlaylistDTO> {
+  const nowMs = options?.nowMs ?? Date.now();
+  const useCache = !options?.forceRefresh && !options?.fetchImpl;
+  const allowSnapshotFallback = options?.allowSnapshotFallback ?? true;
+
+  if (
+    useCache &&
+    lastKnownGoodCache &&
+    nowMs - lastKnownGoodCache.cachedAtMs < GOOGLE_SHEETS_DEFAULTS.CACHE_TTL_MS
+  ) {
+    return {
+      ...lastKnownGoodCache.data,
+      source: "cache",
     };
   }
 
-  const { data: trackRows, error: tracksError } = await supabase
-    .from("tracks")
-    .select(
-      "id, event_id, title, artist, version_label, status, active_asset_id, sort_order, revision, published_at, created_at, updated_at",
-    )
-    .eq("event_id", DEFAULT_EVENT_ID)
-    .eq("status", "published")
-    .order("sort_order", { ascending: true })
-    .order("published_at", { ascending: true })
-    .order("id", { ascending: true })
-    .returns<TrackRow[]>();
+  try {
+    const { playlist } = await buildLivePlaylistFromGoogleSheets({
+      fetchImpl: options?.fetchImpl,
+      metadataFetchImpl: options?.metadataFetchImpl,
+      skipMetadata: options?.skipMetadata,
+    });
 
-  if (tracksError) {
-    throw new AppError(503, "SERVICE_UNAVAILABLE", "Không tải được danh sách bài hát.");
+    if (isValidPublicPlaylistDTO(playlist) && playlist.tracks.length > 0) {
+      if (!options?.fetchImpl) {
+        lastKnownGoodCache = {
+          data: playlist,
+          cachedAtMs: nowMs,
+        };
+      }
+      return playlist;
+    }
+
+    // Do not overwrite a valid LKG cache with an unexpected empty upstream result
+    if (lastKnownGoodCache && lastKnownGoodCache.data.tracks.length > 0) {
+      return {
+        ...lastKnownGoodCache.data,
+        source: "cache",
+      };
+    }
+
+    if (allowSnapshotFallback) {
+      const snapshot = getSnapshotFallback();
+      if (snapshot) return snapshot;
+    }
+
+    return playlist;
+  } catch (error) {
+    // 1. Prefer in-memory last-known-good cache
+    if (lastKnownGoodCache && lastKnownGoodCache.data.tracks.length > 0) {
+      return {
+        ...lastKnownGoodCache.data,
+        source: "cache",
+      };
+    }
+
+    // 2. Cold-start fallback: sanitized build-time snapshot (no PII)
+    if (allowSnapshotFallback) {
+      const snapshot = getSnapshotFallback();
+      if (snapshot) return snapshot;
+    }
+
+    throw error;
   }
-
-  const tracks = trackRows ?? [];
-  if (tracks.length === 0) {
-    return { event, tracks: [], fetched_at: fetchedAt };
-  }
-
-  const trackIds = tracks.map((t) => t.id);
-  const assetIds = tracks.map((t) => t.active_asset_id).filter((id): id is string => Boolean(id));
-
-  const [{ data: acceptedRows, error: reqError }, { data: assetRows, error: assetError }] =
-    await Promise.all([
-      supabase
-        .from("song_requests")
-        .select("track_id")
-        .eq("event_id", DEFAULT_EVENT_ID)
-        .eq("status", "accepted")
-        .in("track_id", trackIds)
-        .returns<Array<{ track_id: string | null }>>(),
-      assetIds.length > 0
-        ? supabase
-            .from("audio_assets")
-            .select("id, duration_seconds")
-            .in("id", assetIds)
-            .returns<Array<{ id: string; duration_seconds: number | null }>>()
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-
-  if (reqError || assetError) {
-    throw new AppError(503, "SERVICE_UNAVAILABLE", "Không tải được thống kê bài hát.");
-  }
-
-  const selectionCounts = new Map<string, number>();
-  for (const row of acceptedRows ?? []) {
-    if (!row.track_id) continue;
-    selectionCounts.set(row.track_id, (selectionCounts.get(row.track_id) ?? 0) + 1);
-  }
-
-  const assetDurations = new Map<string, number | null>();
-  for (const asset of assetRows ?? []) {
-    assetDurations.set(asset.id, asset.duration_seconds);
-  }
-
-  return {
-    event,
-    tracks: buildPublicTrackProjection({
-      tracks,
-      selectionCounts,
-      assetDurations,
-    }),
-    fetched_at: fetchedAt,
-  };
 }
-
-export const getPublicPlaylist = unstable_cache(
-  fetchPublicPlaylistUncached,
-  ["public-playlist-v1"],
-  {
-    revalidate: PLAYBACK_CONFIG.METADATA_CACHE_TTL_SECONDS,
-    tags: [PLAYBACK_CONFIG.PUBLIC_PLAYLIST_CACHE_TAG],
-  },
-);

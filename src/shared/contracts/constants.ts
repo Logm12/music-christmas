@@ -42,6 +42,21 @@ export const PLAYBACK_CONFIG = {
   PUBLIC_PLAYLIST_CACHE_TAG: "public-playlist",
 } as const;
 
+export const GOOGLE_SHEETS_DEFAULTS = {
+  SPREADSHEET_ID: "12NK_nMq9MaHw16tbjtmGfxLVZqq73wMrSjASP7a2yaY",
+  GID: "541033544",
+  SHEET_NAME: "Câu trả lời biểu mẫu 1",
+  DEFAULT_COLUMN: "K",
+  EXPECTED_HEADER:
+    "Nếu chỉ được chọn 1 bài hát để kể về năm 2026 của bạn, đó sẽ là bài nào (Tên bài hát và nghệ sĩ nhé)",
+  REFRESH_INTERVAL_MS: 90_000,
+  CACHE_TTL_MS: 60_000,
+  FETCH_TIMEOUT_MS: 8_000,
+  METADATA_TIMEOUT_MS: 4_500,
+  METADATA_CONCURRENCY: 4,
+  METADATA_CACHE_TTL_MS: 24 * 60 * 60 * 1000,
+} as const;
+
 export const PUBLIC_COPY = {
   EMPTY_PLAYLIST: "Playlist đang được chuẩn bị. Gửi bài hát của bạn cho đêm nhạc.",
   PLAYLIST_CLOSED: "Playlist đang tạm đóng",
@@ -50,4 +65,15 @@ export const PUBLIC_COPY = {
   SUBMIT_NETWORK_ERROR: "Chưa xác nhận được việc gửi. Bạn có thể thử lại.",
   PLAYLIST_LOAD_ERROR: "Không tải được danh sách bài hát lúc này. Vui lòng thử lại.",
   SEARCH_EMPTY: "Chưa tìm thấy bài này.",
+  CTA_OPEN: "Mở tại đây",
+  CTA_COLLAPSE: "Thu gọn",
+  PLAYLIST_HEADING: "Những bài hát của năm 2026",
+  PLAYLIST_SUBTITLE: "Mỗi bài hát là một câu chuyện được gửi đến đêm nhạc.",
+  SHOW_ALL: "Hiện tất cả",
+  COLLAPSE_LIST: "Thu gọn danh sách",
+  SEARCH_PLACEHOLDER: "Tìm bài hát hoặc nghệ sĩ...",
+  SEARCH_EMPTY_V2: "Không tìm thấy bài hát phù hợp.",
+  EMPTY_PLAYLIST_V2: "Chưa có bài hát nào được gửi đến.",
+  PLAYLIST_ERROR_V2: "Chưa thể tải danh sách bài hát. Vui lòng thử lại.",
+  MISSING_AUDIO_BADGE: "Chưa có bản phát",
 } as const;

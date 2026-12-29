@@ -1,0 +1,87 @@
+{
+  "thinh vuong viet nam sang ngoi bui truong linh": {
+    "title": "Thịnh Vượng Việt Nam Sáng Ngời",
+    "artists": ["buitruonglinh"],
+    "searchQuery": "Thịnh Vượng Việt Nam Sáng Ngời buitruonglinh"
+  },
+  "who knows - daniel ceasar": {
+    "title": "Who Knows",
+    "artists": ["Daniel Caesar"],
+    "searchQuery": "Who Knows Daniel Caesar"
+  },
+  "laviai wxrdie": {
+    "title": "LAVIAI",
+    "artists": ["Wxrdie"],
+    "classification": "partial_match",
+    "skipMetadataLookup": true
+  },
+  "g-dragon - 무제(無題) (untitled, 2014)": {
+    "title": "무제(無題) (Untitled, 2014)",
+    "artists": ["G-DRAGON"],
+    "searchQuery": "무제 G-DRAGON"
+  },
+  "hay trao cho em tu sweetiebooth": {
+    "title": "Hãy Trao Cho Em",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "nhac cua haisam": {
+    "title": "Nhạc của Hải Sâm",
+    "artists": ["Hải Sâm"],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "funk criminal": {
+    "title": "FUNK CRIMINAL",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "dua em ve nha": {
+    "title": "Đưa Em Về Nhà",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "beo dat may troi": {
+    "title": "Bèo Dạt Mây Trôi",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "cho chut thoi": {
+    "title": "Chờ Chút Thôi",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "moi trau": {
+    "title": "Mời Trầu",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "xuong rong": {
+    "title": "Xương Rồng",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "a little dream of me": {
+    "title": "A Little Dream of Me",
+    "artists": [],
+    "classification": "ambiguous_match",
+    "skipMetadataLookup": true
+  },
+  "coming up rose - harry styles": {
+    "title": "Coming Up Roses",
+    "artists": ["Harry Styles"],
+    "searchQuery": "Coming Up Roses Harry Styles"
+  },
+  "du bao hom nay thoi tiet mua -grey d": {
+    "title": "dự báo thời tiết hôm nay mưa",
+    "artists": ["GREY D"],
+    "searchQuery": "Dự báo thời tiết hôm nay mưa GREY D"
+  }
+}

@@ -18,12 +18,18 @@ export interface PublicEventSettingsDTO {
 
 /**
  * Strictly public track projection:
- * NEVER contains nickname, internal_note, requester info, active_asset_id, object_path, or signed URLs.
+ * NEVER contains nickname, internal_note, requester info, active_asset_id, object_path, signed URLs, or raw form responses.
  */
 export interface PublicTrackDTO {
   id: string;
   title: string;
   artist: string;
+  artists: string[];
+  album: string | null;
+  artworkUrl: string | null;
+  audioUrl: string | null;
+  duration: number | null;
+  playable: boolean;
   version_label: string | null;
   selection_count: number;
   duration_seconds: number | null;
@@ -37,6 +43,7 @@ export interface PublicPlaylistDTO {
   event: PublicEventSettingsDTO;
   tracks: PublicTrackDTO[];
   fetched_at: string;
+  source?: "google_sheets" | "supabase" | "cache" | "snapshot";
 }
 
 export interface RequestReceiptDTO {
